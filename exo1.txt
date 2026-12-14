@@ -1,10 +1,13 @@
-int fct(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) {
-    uint32_t temp;
+int fct(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    uint32_t e;
+    uint32_t f;
+    uint32_t g;
+    uint32_t h;
 
-    temp = a;   // addi x17, x10, 0
+    h = a;   // addi x17, x10, 0
     a = d;      // addi x10, x13, 0
 
-    if(temp == 0) { // beq x17, x0, 64
+    if(h == 0) { // beq x17, x0, 64
         return -1
     }
 
@@ -12,22 +15,79 @@ int fct(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) 
         return -1; // beq x11, x0, 68 puis beq x12, x0, 64
     }
 
-    if(0 > d) { // bge x0, x13, 64
+    if(0 >= d) { // bge x0, x13, 64
         return a; // et donc d
     }
 
-    f = temp; // addi x15, x17, 0
+    f = h; // addi x15, x17, 0
     e = d << 2; // slli x14, x13, 2
-    f += e; // add x17, x17, x14
+    h += e; // add x17, x17, x14 -> donc h = a + d*4
 
-    *c = *f + *b;
     do {
-        f += 4;
-        b += 4;
+        e = *f; //lw x14, 0(x15)
+        g = *b; //lw x16, 0(x11)
+        e += g; //add x14, x14, x16
+        *c = e; //sw x14, 0(x12)
+        f += 4; //addi x15, x15, 4
+        b += 4; //addi x11, x11, 4
+        c += 4; //addi x12, x12, 4
+    }while(f != h); //bne x15, x17, -28
+
+    return a;// et donc d
+
+}
+Ca donne une première version mais illisible, de plus quelques incoherence, certaines variables doivent etre declaré comme des pointeurs et en en simplifiant :
+int fct(uint32_t * a, uint32_t * b, uint32_t * c, uint32_t d) {
+    uint32_t e;
+    uint32_t * f;
+    uint32_t g;
+    uint32_t *h;
+
+    if(a==0 || b == 0 || c == 0) {
+        return -1; 
+    }
+
+    if(0 >= d) { 
+        return d;
+    }
+    
+    f = a;
+    h = a + d<<4; 
+
+    do {
+        *c = *f + *b; 
+        f += 4; 
+        b += 4; 
         c += 4;
-    }while(f != temp);
+    }while(f != h);
 
     return d;
+
+}
+En respectant les conventions du C (par exemple le +4 ici est en fait un +1, on regarde sur la case mémoire suivante) et en renommant:
+int fct(uint32_t * array_a, uint32_t * array_b, uint32_t * array_somme, uint32_t n) {
+    uint32_t * adresse_actuelle;
+    uint32_t *adresse_fin;
+
+    if(array_a == 0 || array_b == 0 || array_somme == 0) {
+        return -1; 
+    }
+
+    if(0 >= n) { 
+        return n;
+    }
+    
+    adresse_actuelle = array_a;
+    adresse_fin = array_a + n; 
+
+    do {
+        *array_somme = *adresse_actuelle + *array_b; 
+        adresse_actuelle += 1; 
+        array_b += 1; 
+        array_somme += 1;
+    }while(adresse_actuelle != adresse_fin);
+
+    return n;
 
 }
 
