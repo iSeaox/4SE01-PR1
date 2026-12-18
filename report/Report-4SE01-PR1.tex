@@ -43,4 +43,192 @@ Commodo ea nulla minim esse eu sunt exercitation. Id cupidatat aliqua officia en
 
 Magna magna cupidatat aliquip aute. Ad fugiat excepteur consequat officia aliquip ea voluptate enim ipsum pariatur qui. Officia mollit enim do esse enim. Nostrud sit reprehenderit aliquip ut culpa deserunt ut quis adipisicing. Sint qui ipsum magna commodo labore esse.
 
+\section{Jeu d'instruction du RISC-V}
+
+\subsection{Identification des instructions et de leur format}
+
+Le programme utilise quatre formats d'instructions RISC-V :
+\begin{itemize}
+    \item \textbf{Format R} : opérations entre registres.
+    \item \textbf{Format I} : opérations avec immédiat, chargements et sauts indirects.
+    \item \textbf{Format S} : stockage d'une donnée en mémoire.
+    \item \textbf{Format B} : branchements conditionnels.
+\end{itemize}
+
+Le tableau~\ref{tab:instructions} présente l'ensemble des instructions du programme. Les registres sont identifiés par leur numéro et leur nom symbolique selon la convention ABI.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{c|c|c|c|c|c|c}
+\hline
+Adresse & Instruction & Format & RD & RS1 & RS2 & Imm. \\
+\hline
+0x00 & addi & I & x17 (a7) & x10 (a0) & -- & 0 \\
+0x04 & addi & I & x10 (a0) & x13 (a3) & -- & 0 \\
+0x08 & beq  & B & -- & x17 (a7) & x0 (zero) & +64 \\
+0x0C & beq  & B & -- & x11 (a1) & x0 (zero) & +68 \\
+0x10 & beq  & B & -- & x12 (a2) & x0 (zero) & +64 \\
+0x14 & bge  & B & -- & x0 (zero) & x13 (a3) & +64 \\
+0x18 & addi & I & x15 (a5) & x17 (a7) & -- & 0 \\
+0x1C & slli & I & x14 (a4) & x13 (a3) & -- & 2 \\
+0x20 & add  & R & x17 (a7) & x17 (a7) & x14 (a4) & -- \\
+0x24 & lw   & I & x14 (a4) & x15 (a5) & -- & 0 \\
+0x28 & lw   & I & x16 (a6) & x11 (a1) & -- & 0 \\
+0x2C & add  & R & x14 (a4) & x14 (a4) & x16 (a6) & -- \\
+0x30 & sw   & S & -- & x12 (a2) & x14 (a4) & 0 \\
+0x34 & addi & I & x15 (a5) & x15 (a5) & -- & 4 \\
+0x38 & addi & I & x11 (a1) & x11 (a1) & -- & 4 \\
+0x3C & addi & I & x12 (a2) & x12 (a2) & -- & 4 \\
+0x40 & bne  & B & -- & x15 (a5) & x17 (a7) & -28 \\
+0x44 & jalr & I & x0 (zero) & x1 (ra) & -- & 0 \\
+0x48 & addi & I & x10 (a0) & x0 (zero) & -- & -1 \\
+0x4C & jalr & I & x0 (zero) & x1 (ra) & -- & 0 \\
+0x50 & addi & I & x10 (a0) & x0 (zero) & -- & -1 \\
+0x54 & jalr & I & x0 (zero) & x1 (ra) & -- & 0 \\
+\hline
+\end{tabular}
+\caption{Instructions, formats et opérandes du programme. RD désigne le registre destination, RS1 et RS2 les registres sources et Imm. la valeur immédiate.}
+\label{tab:instructions}
+\end{table}
+
+Pour les instructions de chargement (\texttt{lw}), l'immédiat représente le décalage par rapport au registre de base. Pour l'instruction de stockage (\texttt{sw}), RS1 correspond au registre de base et RS2 au registre contenant la donnée à écrire en mémoire.
+
+\subsubsection{Branch delay slots}
+
+Les \textit{branch delay slots} sont un mécanisme utilisé dans les premières implémentations de l'architecture MIPS pour limiter les pertes de cycles causées par les branchements conditionnels. En effet, dans un processeur à pipeline, le résultat d'un branchement n'est pas nécessairement connu au moment où l'instruction suivante doit être chargée. Cela peut entraîner une interruption temporaire du pipeline.
+
+Le principe consiste à exécuter systématiquement l'instruction qui suit immédiatement le branchement, que celui-ci soit pris ou non. Cette instruction est appelée \textit{delay slot}. Par exemple, dans un programme MIPS, une instruction indépendante placée juste après un \texttt{beq} sera exécutée avant que le processeur ne poursuive à l'adresse cible du branchement ou à l'instruction suivante.
+
+Cette technique présente l'avantage de mieux exploiter le pipeline en exécutant une instruction utile pendant un cycle qui aurait autrement été perdu. Elle permet également de simplifier certaines implémentations matérielles du processeur. Cependant, elle impose une contrainte supplémentaire au compilateur, qui doit trouver une instruction pouvant être déplacée dans le \textit{delay slot} sans modifier le comportement du programme. Lorsqu'aucune instruction appropriée n'est disponible, une instruction \texttt{nop} doit être insérée, ce qui réduit le bénéfice de cette technique.
+
+Les \textit{branch delay slots} constituent donc une solution adaptée aux premiers processeurs MIPS, mais deviennent moins intéressants avec des architectures plus complexes. Les processeurs modernes privilégient généralement la prédiction dynamique des branchements, qui permet de mieux exploiter le pipeline sans imposer cette contrainte au code exécuté.
+
+
+Il a noter que le code donné ne contient pas de \textit{delay slot} car dans les tests initiaux, les branchement conditionnels sont fait à la suite et ce sans être séparé par des \texttt{nop}. Si le code avait eu la forme suivante, il aurait pu être exececuté avec un architecture MIPS avec \textit{branch delay slots} :
+\begin{verbatim}
+8:   04088063 beq x17, x0, 64
+c:   00000013 nop
+10:  04058263 beq x11, x0, 68
+14:  00000013 nop
+18:  04060063 beq x12, x0, 64
+1c:  00000013 nop
+\end{verbatim}
+
+\subsection{Destinations des branchements conditionnels}
+
+L'adresse cible d'un branchement conditionnel est obtenue en ajoutant le décalage signé à l'adresse de l'instruction :
+
+\[
+PC_{\mathrm{cible}} = PC_{\mathrm{courant}} + \mathrm{offset}
+\]
+
+Le tableau~\ref{tab:branches} récapitule les branchements conditionnels et leurs destinations.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|c|c|c|c}
+\hline
+Adresse & Instruction & Condition & Cible & Instruction cible \\
+\hline
+0x08 & beq & $x17=x0$ & 0x48 & addi x10, x0, -1 \\
+0x0C & beq & $x11=x0$ & 0x50 & addi x10, x0, -1 \\
+0x10 & beq & $x12=x0$ & 0x50 & addi x10, x0, -1 \\
+0x14 & bge & $x0\geq x13$ & 0x54 & jalr x0, 0(x1) \\
+0x40 & bne & $x15\neq x17$ & 0x24 & lw x14, 0(x15) \\
+\hline
+\end{tabular}
+\caption{Destinations des branchements conditionnels}
+\label{tab:branches}
+\end{table}
+
+Le branchement \texttt{bne} situé à l'adresse 0x40 permet de répéter la boucle de traitement tant que le pointeur source n'a pas atteint l'adresse limite calculée. Les branchements initiaux permettent de gérer les cas d'entrées nulles ou de taille invalide.
+
+\subsection{Analyse du fonctionnement de la fonction}
+
+\subsubsection{Désassemblage avec les pseudo-instructions RISC-V}
+
+Afin de faciliter la compréhension du code, certaines instructions peuvent être remplacées par leurs pseudo-instructions équivalentes. On ajoute également des étiquettes pour rendre les branchements plus lisibles.
+
+\begin{minted}{asm}
+    mv    a7, a0
+    mv    a0, a3
+
+    beqz  a7, erreur_1
+    beqz  a1, erreur_2
+    beqz  a2, erreur_2
+    blez  a3, fin
+
+    mv    a5, a7
+    slli  a4, a3, 2
+    add   a7, a7, a4
+
+boucle:
+    lw    a4, 0(a5)
+    lw    a6, 0(a1)
+    add   a4, a4, a6
+    sw    a4, 0(a2)
+
+    addi  a5, a5, 4
+    addi  a1, a1, 4
+    addi  a2, a2, 4
+
+    bne   a5, a7, boucle
+
+fin:
+    ret
+
+erreur_1:
+    li    a0, -1
+    ret
+
+erreur_2:
+    li    a0, -1
+    ret
+\end{minted}
+
+\subsubsection{Identification des paramètres}
+
+Selon la convention d'appel RISC-V, les quatre premiers paramètres d'une fonction sont transmis dans les registres \texttt{a0} à \texttt{a3}. On peut donc identifier les paramètres de la fonction en observant leur utilisation dans le code.
+
+\begin{itemize}
+    \item \texttt{a0} : adresse du premier tableau. Cette adresse est copiée dans \texttt{a7}, puis utilisée pour accéder aux éléments du tableau avec l'instruction \texttt{lw}.
+    \item \texttt{a1} : adresse du deuxième tableau. Ce registre est utilisé comme adresse de lecture pour récupérer les éléments du deuxième tableau.
+    \item \texttt{a2} : adresse du tableau résultat. Ce registre est utilisé comme adresse d'écriture avec l'instruction \texttt{sw}.
+    \item \texttt{a3} : nombre d'éléments à traiter. Cette valeur est multipliée par quatre afin de calculer la taille du tableau en octets.
+\end{itemize}
+
+Les instructions \texttt{lw} et \texttt{sw}, associées à l'incrémentation des pointeurs de quatre octets, indiquent que les éléments des tableaux sont vraisemblablement des entiers de 32 bits.
+
+\subsubsection{Identification des variables locales}
+
+La fonction ne réserve pas d'espace sur la pile pour stocker des variables locales. Elle utilise néanmoins plusieurs registres comme variables temporaires :
+
+\begin{itemize}
+    \item \texttt{a7} : contient l'adresse de fin du premier tableau, calculée à partir de son adresse initiale et du nombre d'éléments.
+    \item \texttt{a5} : pointeur courant dans le premier tableau.
+    \item \texttt{a4} : contient temporairement un élément du premier tableau, puis le résultat de son addition avec l'élément correspondant du deuxième tableau. Il est également utilisé pour calculer le décalage correspondant à la taille du tableau.
+    \item \texttt{a6} : contient temporairement un élément du deuxième tableau.
+\end{itemize}
+
+\subsubsection{Fonctionnement et valeur de retour}
+
+La fonction commence par vérifier que les trois pointeurs transmis en paramètres sont non nuls. Si l'un d'eux est nul, elle retourne la valeur \texttt{-1}. Elle vérifie ensuite que le nombre d'éléments à traiter est strictement positif. Dans le cas contraire, elle termine immédiatement en retournant cette valeur.
+
+Lorsque les paramètres sont valides, la fonction parcourt les deux tableaux simultanément. À chaque itération, elle lit un élément dans chacun des tableaux, additionne ces deux valeurs et stocke le résultat à l'adresse correspondante dans le troisième tableau. Les trois pointeurs sont ensuite incrémentés de quatre octets pour passer aux éléments suivants.
+
+L'opération réalisée peut donc être décrite par la relation suivante :
+
+\[
+C[i] = A[i] + B[i], \qquad 0 \leq i < n
+\]
+
+où $A$ et $B$ représentent les deux tableaux d'entrée, $C$ le tableau résultat et $n$ le nombre d'éléments à traiter.
+
+La valeur de retour est transmise dans le registre \texttt{a0}. Celui-ci est initialisé avec le nombre d'éléments à traiter et n'est pas modifié pendant la boucle. La fonction retourne donc $n$ lorsque l'opération se termine normalement, et $-1$ lorsqu'un des pointeurs est nul.
+
 \end{document}
