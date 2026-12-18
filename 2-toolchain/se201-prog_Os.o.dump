@@ -1,0 +1,44 @@
+
+se201-prog_Os.o:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <somme_tableaux>:
+   0:	00050713          	mv	a4,a0
+   4:	00068513          	mv	a0,a3
+
+00000008 <.LVL1>:
+   8:	04070263          	beqz	a4,4c <.L7>
+   c:	04058063          	beqz	a1,4c <.L7>
+  10:	02060e63          	beqz	a2,4c <.L7>
+  14:	00000793          	li	a5,0
+
+00000018 <.LBB2>:
+  18:	00000693          	li	a3,0
+
+0000001c <.L3>:
+  1c:	00a6c463          	blt	a3,a0,24 <.L4>
+  20:	00008067          	ret
+
+00000024 <.L4>:
+  24:	00f70833          	add	a6,a4,a5
+  28:	00f58333          	add	t1,a1,a5
+  2c:	00082803          	lw	a6,0(a6)
+  30:	00032303          	lw	t1,0(t1)
+  34:	00f608b3          	add	a7,a2,a5
+  38:	00168693          	addi	a3,a3,1
+
+0000003c <.LVL3>:
+  3c:	00680833          	add	a6,a6,t1
+  40:	0108a023          	sw	a6,0(a7)
+
+00000044 <.LVL4>:
+  44:	00478793          	addi	a5,a5,4
+  48:	fd5ff06f          	j	1c <.L3>
+
+0000004c <.L7>:
+  4c:	fff00513          	li	a0,-1
+
+00000050 <.LVL6>:
+  50:	00008067          	ret

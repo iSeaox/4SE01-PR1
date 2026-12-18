@@ -37,12 +37,6 @@ Proident ex amet proident elit aliquip pariatur culpa ex nisi veniam proident du
 
 Nulla in esse veniam ullamco et duis sit consequat occaecat fugiat veniam deserunt. Dolore nostrud enim occaecat voluptate Lorem nulla qui quis esse. Voluptate esse incididunt excepteur commodo dolore voluptate. Quis eu dolor enim non anim velit. Qui eu anim ullamco nulla mollit.
 
-In id ullamco quis veniam incididunt sint mollit duis velit. Sunt sint sint duis voluptate magna sunt elit ullamco ipsum incididunt est ad. Cillum amet et elit ex. Voluptate sunt sint ea esse laboris elit consequat Lorem cupidatat elit reprehenderit. Cupidatat Lorem eu occaecat voluptate consectetur adipisicing cupidatat eiusmod eiusmod minim nisi adipisicing dolor enim. Est occaecat irure non laboris nostrud officia.
-
-Commodo ea nulla minim esse eu sunt exercitation. Id cupidatat aliqua officia enim labore eu ex sunt mollit. Incididunt occaecat deserunt Lorem est aute elit exercitation non aute nostrud aute. Irure veniam ullamco excepteur consequat laboris velit duis occaecat magna irure pariatur nisi ut ipsum. Occaecat consequat nisi officia aliquip incididunt laborum in excepteur cupidatat laboris labore. Ipsum id consequat adipisicing occaecat qui aliqua est sit do mollit et mollit. Reprehenderit minim fugiat Lorem ad officia Lorem nostrud laborum ipsum magna pariatur voluptate incididunt.
-
-Magna magna cupidatat aliquip aute. Ad fugiat excepteur consequat officia aliquip ea voluptate enim ipsum pariatur qui. Officia mollit enim do esse enim. Nostrud sit reprehenderit aliquip ut culpa deserunt ut quis adipisicing. Sint qui ipsum magna commodo labore esse.
-
 \section{Jeu d'instruction du RISC-V}
 
 \subsection{Identification des instructions et de leur format}
@@ -238,5 +232,32 @@ C[i] = A[i] + B[i], \qquad 0 \leq i < n
 où $A$ et $B$ représentent les deux tableaux d'entrée, $C$ le tableau résultat et $n$ le nombre d'éléments à traiter.
 
 La valeur de retour est transmise dans le registre \texttt{a0}. Celui-ci est initialisé avec le nombre d'éléments à traiter et n'est pas modifié pendant la boucle. La fonction retourne donc $n$ lorsque l'opération se termine normalement, et $-1$ lorsqu'un des pointeurs est nul.
+
+\section{Chaîne de compilation du RISC-V}
+\subsection{Traduction en C de la fonction}
+
+Compte tenu de la convention d'appel RISC-V et des paramètres identifiés précédement, la fonction peut être traduite en C de la manière suivante :
+
+\begin{listing}[H]
+\begin{minted}{c}
+#include <stddefs.h>
+
+int somme_tableaux(int *A, int *B, int *C, int n) {
+    if(A == NULL || B == NULL || C == NULL) return -1;
+
+    for(int i = 0 ; i < n ; i++) {
+        C[i] = A[i] + B[i];
+    }
+    return n;
+}
+\end{minted}
+\caption{Traduction en C du programme}
+\label{code:prog_c}
+\end{listing}
+
+Plusieurs choses peuvent être notées. Dans un premier temps, là où le programme en assembleur avait deux chemin d'erreur (\texttt{erreur\_1} et \texttt{erreur\_2}), le programme en C ne fait qu'un seul \texttt{if}. En effet, la valeur de retour est la même. De plus, le test qui vérifie que \texttt{n} est positif est maintenant inclut dans la boucle.
+
+Le programme présenté dans le \textsc{Code} \ref{code:desassemblage} a de grande chance de ne pas être issue d'un compilateur. Autrement, des optimisations comment celles décrites ci-dessus auraient été réalisées.
+
 
 \end{document}

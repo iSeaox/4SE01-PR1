@@ -1,2 +1,3 @@
 report/out
 local
+*.o
