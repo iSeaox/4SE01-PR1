@@ -233,31 +233,95 @@ où $A$ et $B$ représentent les deux tableaux d'entrée, $C$ le tableau résult
 
 La valeur de retour est transmise dans le registre \texttt{a0}. Celui-ci est initialisé avec le nombre d'éléments à traiter et n'est pas modifié pendant la boucle. La fonction retourne donc $n$ lorsque l'opération se termine normalement, et $-1$ lorsqu'un des pointeurs est nul.
 
-\section{Chaîne de compilation du RISC-V}
-\subsection{Traduction en C de la fonction}
+\section{Compilation et optimisation}
 
-Compte tenu de la convention d'appel RISC-V et des paramètres identifiés précédement, la fonction peut être traduite en C de la manière suivante :
+La fonction C suivante réalise l'addition terme à terme des deux tableaux, retourne \texttt{-1} si un pointeur est nul et, sinon, retourne \texttt{n}. Pour \texttt{n} nul ou négatif, la boucle n'est pas exécutée et la fonction retourne également \texttt{n}, comme dans le programme assembleur étudié.
 
 \begin{listing}[H]
 \begin{minted}{c}
-#include <stddefs.h>
+#include <stddef.h>
 
 int somme_tableaux(int *A, int *B, int *C, int n) {
-    if(A == NULL || B == NULL || C == NULL) return -1;
+    if (A == NULL || B == NULL || C == NULL) return -1;
 
-    for(int i = 0 ; i < n ; i++) {
+    for (int i = 0; i < n; i++) {
         C[i] = A[i] + B[i];
     }
     return n;
 }
 \end{minted}
-\caption{Traduction en C du programme}
+\caption{Implémentation C de la fonction étudiée}
 \label{code:prog_c}
 \end{listing}
 
-Plusieurs choses peuvent être notées. Dans un premier temps, là où le programme en assembleur avait deux chemin d'erreur (\texttt{erreur\_1} et \texttt{erreur\_2}), le programme en C ne fait qu'un seul \texttt{if}. En effet, la valeur de retour est la même. De plus, le test qui vérifie que \texttt{n} est positif est maintenant inclut dans la boucle.
+L'objet non optimisé est généré puis désassemblé avec les commandes suivantes. L'option \texttt{-march=rv32im} cible un processeur RISC-V 32 bits avec les extensions entières et de multiplication/division ; \texttt{-mabi=ilp32} fixe l'ABI correspondante. L'option \texttt{-c} arrête la compilation avant l'édition de liens.
 
-Le programme présenté dans le \textsc{Code} \ref{code:desassemblage} a de grande chance de ne pas être issue d'un compilateur. Autrement, des optimisations comment celles décrites ci-dessus auraient été réalisées.
+\begin{listing}[H]
+\begin{minted}{text}
+riscv64-linux-gnu-gcc -g -O0 -mcmodel=medlow -mabi=ilp32 \
+    -march=rv32im -Wall -c -o se201-prog.o se201-prog.c
+riscv64-linux-gnu-objdump -d se201-prog.o
+\end{minted}
+\caption{Génération et désassemblage de l'objet RISC-V}
+\label{code:commandes-toolchain}
+\end{listing}
+
+La différence entre le code C et la sortie de \texttt{objdump} vient notamment du niveau d'optimisation et de la convention d'appel. Les arguments sont initialement transmis dans \texttt{a0} à \texttt{a3}, et la valeur de retour passe par \texttt{a0} ; le compilateur peut ensuite réaffecter ces valeurs à d'autres registres. Il n'existe donc pas de correspondance instruction par instruction entre le C et l'assembleur.
+
+Avec \texttt{-O0}, le désassemblage réserve 48 octets sur la pile, sauvegarde \texttt{ra} et \texttt{s0}, puis y stocke les paramètres et l'indice de boucle. Les instructions \texttt{slli} et \texttt{add} recalculent les adresses des éléments à partir de l'indice à chaque tour. Cette traduction explicite explique pourquoi le résultat est plus long que le code assembleur initial.
+
+À \texttt{-O1} (option \texttt{-O} dans GCC), ces variables restent dans des registres et la boucle devient un parcours par pointeurs : le compilateur calcule l'adresse de fin, incrémente les pointeurs de quatre octets, puis branche en arrière tant que la fin n'est pas atteinte. Cette organisation est proche du désassemblage simplifié présenté au Code~\ref{code:desassemblage}. Aux niveaux \texttt{-O2} et \texttt{-O3}, la sortie fournie partage aussi le chemin de retour d'erreur ; les deux désassemblages sont identiques pour cette fonction. Le Code~\ref{code:boucle-optimisee} illustre la forme obtenue avec \texttt{-O2}.
+
+\begin{listing}[H]
+\begin{minted}{asm}
+    mv    a5, a0
+    beqz  a0, .L8
+    beqz  a1, .L8
+    beqz  a2, .L8
+    slli  a7, a3, 2
+    add   a7, a0, a7
+    blez  a3, .L5
+.L4:
+    lw    a4, 0(a5)
+    lw    a6, 0(a1)
+    addi  a5, a5, 4
+    addi  a1, a1, 4
+    add   a4, a4, a6
+    sw    a4, 0(a2)
+    addi  a2, a2, 4
+    bne   a5, a7, .L4
+.L5:
+    mv    a0, a3
+    ret
+.L8:
+    li    a0, -1
+    ret
+\end{minted}
+\caption{Extrait du désassemblage obtenu avec \texttt{-O2}}
+\label{code:boucle-optimisee}
+\end{listing}
+
+Le niveau \texttt{-Os}, qui vise à limiter la taille du code, conserve un indice de boucle et calcule les adresses à partir d'un décalage en octets. Les tailles ci-dessous sont celles des instructions de la fonction, déduites des adresses de début et de fin dans les fichiers désassemblés ; elles ne représentent pas la taille totale des objets.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{c|c}
+\hline
+Option & Taille de la fonction \\
+\hline
+\texttt{-O0} & 184 octets \\
+\texttt{-O} ou \texttt{-O1} & 96 octets \\
+\texttt{-O2} & 76 octets \\
+\texttt{-O3} & 76 octets \\
+\texttt{-Os} & 84 octets \\
+\hline
+\end{tabular}
+\caption{Tailles mesurées dans les désassemblages fournis}
+\label{tab:tailles-optimisation}
+\end{table}
+
+La réduction est donc marquée entre \texttt{-O0} et les niveaux optimisés : le compilateur élimine les accès intermédiaires à la pile et simplifie la boucle. Ici, \texttt{-O3} ne réduit pas davantage le code que \texttt{-O2}, tandis que \texttt{-Os} produit une boucle différente et légèrement plus longue que ces deux sorties. Ces résultats dépendent du programme et de la cible : ils montrent les choix faits par cette compilation, et non une règle générale sur la taille relative des niveaux d'optimisation.
 
 
 \end{document}
