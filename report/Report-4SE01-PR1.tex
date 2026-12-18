@@ -323,5 +323,24 @@ Option & Taille de la fonction \\
 
 La réduction est donc marquée entre \texttt{-O0} et les niveaux optimisés : le compilateur élimine les accès intermédiaires à la pile et simplifie la boucle. Ici, \texttt{-O3} ne réduit pas davantage le code que \texttt{-O2}, tandis que \texttt{-Os} produit une boucle différente et légèrement plus longue que ces deux sorties. Ces résultats dépendent du programme et de la cible : ils montrent les choix faits par cette compilation, et non une règle générale sur la taille relative des niveaux d'optimisation.
 
+\clearpage
+\begin{landscape}
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|c|l|c|c|c|c|c|c|c|c|p{8cm}|}
+\hline
+PC & Instruction & $a_0$ & $a_1$ & $a_2$ & $a_3$ & $a_4$ & $a_5$ & $a_6$ & $a_7$ & Explication \\
+\hline
+0x00 & \texttt{addi a7,a0,0} & \texttt{0x200} & \texttt{0x200} & \texttt{0x200} & \texttt{0x02} & \texttt{0x00} & \texttt{0x00} & \texttt{0x00} & \textcolor{red}{\texttt{0x200}} & Copie l'adresse du premier tableau. \\
+\hline
+\end{tabular}
+\caption{Flux d'exécution et registres}
+\label{tab:etat-registres}
+\end{table}
+\end{landscape}
+\clearpage
 
 \end{document}
